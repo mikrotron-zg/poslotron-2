@@ -82,6 +82,7 @@ import org.apache.ofbiz.service.GenericServiceException;
 import org.apache.ofbiz.service.LocalDispatcher;
 import org.apache.ofbiz.service.ModelService;
 import org.apache.ofbiz.service.ServiceUtil;
+import org.apache.ofbiz.widget.model.WidgetSecureLocation;
 
 import com.ibm.icu.util.Calendar;
 
@@ -641,6 +642,10 @@ public class OrderServices {
             }
         }
 
+        // the notes belong to the order being created, so they are added by the system user, with the user as their author
+        GenericValue noteUserLogin = ServiceUtil.getUserLogin(ctx, context, "system");
+        String noteParty = userLogin != null ? userLogin.getString("partyId") : null;
+
         // create the order internal notes
         List<String> orderInternalNotes = UtilGenerics.cast(context.get("orderInternalNotes"));
         if (UtilValidate.isNotEmpty(orderInternalNotes)) {
@@ -648,8 +653,7 @@ public class OrderServices {
                 try {
                     Map<String, Object> noteOutputMap = dispatcher.runSync("createOrderNote", UtilMisc.<String, Object>toMap("orderId", orderId,
                             "internalNote", "Y",
-                            "note", orderInternalNote,
-                            "userLogin", userLogin));
+                            "note", orderInternalNote, "noteParty", noteParty, "userLogin", noteUserLogin));
                     if (ServiceUtil.isError(noteOutputMap)) {
                         return ServiceUtil.returnError(UtilProperties.getMessage(RESOURCE,
                                 "OrderOrderNoteCannotBeCreated", UtilMisc.toMap("errorString", ""), locale),
@@ -670,8 +674,7 @@ public class OrderServices {
                 try {
                     Map<String, Object> noteOutputMap = dispatcher.runSync("createOrderNote", UtilMisc.<String, Object>toMap("orderId", orderId,
                             "internalNote", "N",
-                            "note", orderNote,
-                            "userLogin", userLogin));
+                            "note", orderNote, "noteParty", noteParty, "userLogin", noteUserLogin));
                     if (ServiceUtil.isError(noteOutputMap)) {
                         return ServiceUtil.returnError(UtilProperties.getMessage(RESOURCE,
                                 "OrderOrderNoteCannotBeCreated", UtilMisc.toMap("errorString", ""), locale),
@@ -3388,7 +3391,17 @@ public class OrderServices {
         String orderId = (String) context.get("orderId");
         String internalNote = (String) context.get("internalNote");
         Map<String, Object> noteCtx = UtilMisc.<String, Object>toMap("note", noteString, "userLogin", userLogin, "noteName", noteName);
+        String noteParty = (String) context.get("noteParty");
+        if (UtilValidate.isNotEmpty(noteParty)) {
+            noteCtx.put("partyId", noteParty);
+        }
         Locale locale = (Locale) context.get("locale");
+        Security security = dctx.getSecurity();
+
+        if (!security.hasEntityPermission("ORDERMGR", "_NOTE", userLogin)
+                && !OrderServices.hasPermission(orderId, userLogin, "UPDATE", security, delegator)) {
+            return ServiceUtil.returnError(UtilProperties.getMessage(RES_ERROR, "OrderSecurityErrorToRunCreateOrderNote", locale));
+        }
 
         try {
             // Store the note.
@@ -5382,8 +5395,15 @@ public class OrderServices {
     public static Map<String, Object> massPrintOrders(DispatchContext dctx, Map<String, ? extends Object> context) {
         LocalDispatcher dispatcher = dctx.getDispatcher();
         GenericValue userLogin = (GenericValue) context.get("userLogin");
-        String screenLocation = (String) context.get("screenLocation");
+        Locale locale = (Locale) context.get("locale");
+        String screenLocation = WidgetSecureLocation.sanitize((String) context.get("screenLocation"));
         String printerName = (String) context.get("printerName");
+
+        if (screenLocation == null) {
+            Debug.logError("Rejected screen location [" + context.get("screenLocation") + "] for massPrintOrders", MODULE);
+            return ServiceUtil.returnError(UtilProperties.getMessage(RES_ERROR, "OrderErrorScreenLocationNotAllowed",
+                    UtilMisc.toMap("screenLocation", context.get("screenLocation")), locale));
+        }
 
         // make the list per facility
         List<String> orderIds = UtilGenerics.cast(context.get("orderIdList"));
@@ -5411,7 +5431,14 @@ public class OrderServices {
     public static Map<String, Object> massCreateFileForOrders(DispatchContext dctx, Map<String, ? extends Object> context) {
         LocalDispatcher dispatcher = dctx.getDispatcher();
         GenericValue userLogin = (GenericValue) context.get("userLogin");
-        String screenLocation = (String) context.get("screenLocation");
+        Locale locale = (Locale) context.get("locale");
+        String screenLocation = WidgetSecureLocation.sanitize((String) context.get("screenLocation"));
+
+        if (screenLocation == null) {
+            Debug.logError("Rejected screen location [" + context.get("screenLocation") + "] for massCreateFileForOrders", MODULE);
+            return ServiceUtil.returnError(UtilProperties.getMessage(RES_ERROR, "OrderErrorScreenLocationNotAllowed",
+                    UtilMisc.toMap("screenLocation", context.get("screenLocation")), locale));
+        }
 
         // make the list per facility
         List<String> orderIds = UtilGenerics.cast(context.get("orderIdList"));
@@ -6740,9 +6767,17 @@ public class OrderServices {
 
     public static Map<String, Object> setShippingInstructions(DispatchContext dctx, Map<String, ? extends Object> context) {
         Delegator delegator = dctx.getDelegator();
+        Locale locale = (Locale) context.get("locale");
+        GenericValue userLogin = (GenericValue) context.get("userLogin");
         String orderId = (String) context.get("orderId");
         String shipGroupSeqId = (String) context.get("shipGroupSeqId");
         String shippingInstructions = (String) context.get("shippingInstructions");
+        Security security = dctx.getSecurity();
+
+        if (!OrderServices.hasPermission(orderId, userLogin, "UPDATE", security, delegator)) {
+            return ServiceUtil.returnError(UtilProperties.getMessage(RES_ERROR,
+                    "OrderYouDoNotHavePermissionToChangeThisOrdersStatus", locale));
+        }
         try {
             GenericValue orderItemShipGroup = EntityQuery.use(delegator).from("OrderItemShipGroup").where("orderId", orderId, "shipGroupSeqId",
                     shipGroupSeqId).queryFirst();
@@ -6756,9 +6791,17 @@ public class OrderServices {
 
     public static Map<String, Object> setGiftMessage(DispatchContext dctx, Map<String, ? extends Object> context) {
         Delegator delegator = dctx.getDelegator();
+        Locale locale = (Locale) context.get("locale");
+        GenericValue userLogin = (GenericValue) context.get("userLogin");
         String orderId = (String) context.get("orderId");
         String shipGroupSeqId = (String) context.get("shipGroupSeqId");
         String giftMessage = (String) context.get("giftMessage");
+        Security security = dctx.getSecurity();
+
+        if (!OrderServices.hasPermission(orderId, userLogin, "UPDATE", security, delegator)) {
+            return ServiceUtil.returnError(UtilProperties.getMessage(RES_ERROR,
+                    "OrderYouDoNotHavePermissionToChangeThisOrdersStatus", locale));
+        }
         try {
             GenericValue orderItemShipGroup = EntityQuery.use(delegator).from("OrderItemShipGroup").where("orderId", orderId, "shipGroupSeqId",
                     shipGroupSeqId).queryFirst();

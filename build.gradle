@@ -182,10 +182,6 @@ allprojects {
         // this should be checked frequently to remove obsolete configurations if the artifacts are available
         // on mavenCentral directly
         maven {
-            // org.restlet and org.restlet.ext.servlet
-            url = 'https://maven.restlet.talend.com'
-        }
-        maven {
             // net.fortuna.ical4j:ical4j:1.0-rc3-atlassian-11
             url = 'https://packages.atlassian.com/maven-3rdparty/'
         }
@@ -643,6 +639,8 @@ task generatePluginDocumentation(group: docsGroup) {
                         into "${component}/src/docs/asciidoc/images"
                     }
                     sourceDir file("${component}/src/docs/asciidoc")
+                    // the includes of a plugin documentation are relative to its folder, as they are inside the user manual
+                    baseDirFollowsSourceDir()
                     outputDir file("${buildDir}/asciidoc/plugins/${component.name}")
                     doLast { println "Documentation generated for plugin ${component.name}" }
                 } else {
@@ -678,6 +676,8 @@ task generateAllPluginsDocumentation(group: docsGroup,
                         }
                         if (asciidocFolder.exists()) {
                             sourceDir file("${component}/src/docs/asciidoc")
+                            // the includes of a plugin documentation are relative to its folder, as they are inside the user manual
+                            baseDirFollowsSourceDir()
                             outputDir = file("${buildDir}/asciidoc/plugins/${component.name}")
                             doLast { println "Documentation generated for plugin ${component.name}" }
                         }

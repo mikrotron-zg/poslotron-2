@@ -69,6 +69,25 @@ Map facilityGenericPermission() {
 }
 
 /**
+ * Permission logic for order-related inventory reservation services (balanceInventoryItems,
+ * setOrderReservationPriority), which are reached through the order manager rather than the catalog.
+ * @return Map with hasPermission boolean and potential failure message.
+ */
+Map orderInventoryPermissionCheck() {
+    String mainAction = parameters.mainAction
+    if (!mainAction) {
+        return error(UtilProperties.getMessage('ProductUiLabels', 'ProductMissingMainActionInPermissionService', parameters.locale))
+    }
+    Map result = success()
+    result.hasPermission = security.hasEntityPermission('ORDERMGR', "_${mainAction}", parameters.userLogin)
+    if (!result.hasPermission) {
+        result = failure(UtilProperties.getMessage('ProductUiLabels', 'ProductPermissionError', parameters.locale))
+        result.hasPermission = false
+    }
+    return result
+}
+
+/**
  * ProductFacility Permission Checking Logic
  * @return Map with hasPermission boolean and potential failure message.
  */

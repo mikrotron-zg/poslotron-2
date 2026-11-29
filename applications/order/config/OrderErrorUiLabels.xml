@@ -1540,6 +1540,9 @@
         <value xml:lang="zh">退货状态没有改变，从${statusId} -&gt; ${statusIdTo}不是一个可行的改变。</value>
         <value xml:lang="zh-TW">退貨狀態沒有改變，從${statusId} -&gt; ${statusIdTo}不是一個可行的改變。</value>
     </property>
+    <property key="OrderErrorScreenLocationNotAllowed">
+        <value xml:lang="en">The screen location [${screenLocation}] is not an allowed widget location.</value>
+    </property>
     <property key="OrderErrorTheProductStoreIdCanOnlyBeNullForPurchaseOrders">
         <value xml:lang="ar">خطأ: دليل محل السلعة يمكن أن يكون فارغا لأمر الشراء فقط</value>
         <value xml:lang="de">FEHLER: Die Laden-Id darf nur bei Beschaffungsaufträgen leer sein</value>
@@ -3513,6 +3516,9 @@
         <value xml:lang="vi">Lỗi xảy ra : Công việc báo giá ${parameters.quoteId} ${parameters.workEffortId} đã tồn tại.</value>
         <value xml:lang="zh">错误：已存在询价人工服务（QuoteWorkEffort）${parameters.quoteId}、${parameters.workEffortId}。</value>
     </property>
+    <property key="OrderQuoteNoteNotFound">
+        <value xml:lang="en">Note ${noteId} is not associated with quote ${quoteId}.</value>
+    </property>
     <property key="OrderQuoteDoesNotExists">
         <value xml:lang="en">Quote does not exist.</value>
     </property>
@@ -4715,6 +4721,9 @@
         <value xml:lang="vi">Lỗi phân quyền: để thực thi dịch vụ updateOrderItemShipGroup bạn cần có quyền ORDERMGR_UPDATE hoặc ORDERMGR_ADMIN</value>
         <value xml:lang="zh">安全错误：要运行 updateOrderItemShipGroup，你必须具有 ORDERMGR_UPDATE 或 ORDERMGR_ADMIN 权限</value>
         <value xml:lang="zh-TW">安全錯誤：要運行 updateOrderItemShipGroup，你必須具有 ORDERMGR_UPDATE 或 ORDERMGR_ADMIN 權限</value>
+    </property>
+    <property key="OrderSecurityErrorToRunCreateOrderNote">
+        <value xml:lang="en">Security Error: to add a note to this order you must have the ORDERMGR_NOTE permission or be allowed to update the order</value>
     </property>
     <property key="OrderSecurityErrorToRunUpdateOrderNote">
         <value xml:lang="ar">خطأ في تبديل الملاحظة خاص\سري</value>
@@ -6545,6 +6554,9 @@
         <value xml:lang="vi">Lỗi xảy ra: dòng đơn hàng tìm kiếm không thành công</value>
         <value xml:lang="zh">错误：查找销售订单行失败</value>
         <value xml:lang="zh-TW">錯誤：查詢銷售訂單行失敗</value>
+    </property>
+    <property key="checkhelper.payment_method_not_owned">
+        <value xml:lang="en">The selected payment method, financial account or billing account does not belong to the order party.</value>
     </property>
     <property key="checkhelper.select_method_of_payment">
         <value xml:lang="ar">يرجى اختيار طريقة للدفع.</value>

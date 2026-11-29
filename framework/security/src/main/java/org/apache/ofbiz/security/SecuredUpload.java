@@ -33,6 +33,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Reader;
 import java.io.StringReader;
+import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
@@ -305,6 +306,15 @@ public class SecuredUpload {
         return DENIEDWEBSHELLTOKENS.stream().allMatch(token -> isValid(content.toLowerCase(), token.toLowerCase(), allowed));
     }
 
+    /**
+     * Checks a file name (or path) against the upload naming rules. This only inspects the name: it never reads,
+     * creates or deletes a file, so callers may pass a client-supplied name. Callers that hold an actual uploaded
+     * file and want it removed on rejection must do so themselves, as {@link #isValidFile} does.
+     * @param fileToCheck the file name or path to check
+     * @param delegator the delegator, used to read the image management URL property
+     * @return true if the name is acceptable
+     * @throws IOException kept for compatibility with existing callers and type-validate declarations
+     */
     public static boolean isValidFileName(String fileToCheck, Delegator delegator) throws IOException {
         // Prevents double extensions
         if (StringUtils.countMatches(fileToCheck, ".") > 1) {
@@ -333,7 +343,6 @@ public class SecuredUpload {
             }
             if (DENIEDFILEEXTENSIONS.contains(extension)) {
                 Debug.logError("This file extension is not allowed for security reason", MODULE);
-                deleteBadFile(fileToCheck);
                 return false;
             }
 
@@ -386,19 +395,40 @@ public class SecuredUpload {
                     + " only 1 dot as an input for the file name and the extension."
                     + "The file name and extension should not be empty at all",
                     MODULE);
-            deleteBadFile(fileToCheck);
             return false;
         }
         return true;
     }
 
     /**
-     * @param fileToCheck
-     * @param fileType
+     * Checks a file that the caller has just written, typically an uploaded temporary file, and deletes it when it
+     * is rejected. Only pass a file created by the current request: for a path that comes from the caller or
+     * already existed, use {@link #isValidExistingFile} instead.
+     * @param fileToCheck the path of the file to check
+     * @param fileType the expected file type
+     * @param delegator the delegator
      * @return true if the file is valid
-     * @throws IOException
+     * @throws IOException if the file cannot be read
      */
     public static boolean isValidFile(String fileToCheck, String fileType, Delegator delegator) throws IOException {
+        return checkFile(fileToCheck, fileType, delegator, true);
+    }
+
+    /**
+     * Checks a file with the same rules as {@link #isValidFile} but never deletes it. Use this for a path that
+     * comes from the caller or for a file this request did not create.
+     * @param fileToCheck the path of the file to check
+     * @param fileType the expected file type
+     * @param delegator the delegator
+     * @return true if the file is valid
+     * @throws IOException if the file cannot be read
+     */
+    public static boolean isValidExistingFile(String fileToCheck, String fileType, Delegator delegator) throws IOException {
+        return checkFile(fileToCheck, fileType, delegator, false);
+    }
+
+    private static boolean checkFile(String fileToCheck, String fileType, Delegator delegator, boolean deleteOnFailure)
+            throws IOException {
         // Allow all uploads w/o check
         if (("true".equalsIgnoreCase(EntityUtilProperties.getPropertyValue("security", "allowAllUploads", delegator)))) {
             return true;
@@ -408,12 +438,17 @@ public class SecuredUpload {
         // This is the strongest control — only explicitly whitelisted extensions pass.
         // The deny-list in isValidFileName acts as a secondary defence.
         if (!isAllowedExtension(fileToCheck, fileType)) {
-            deleteBadFile(fileToCheck);
+            if (deleteOnFailure) {
+                deleteBadFile(fileToCheck);
+            }
             return false;
         }
 
         // Check the file name
         if (!isValidFileName(fileToCheck, delegator)) { // Useless when the file is internally generated, but not sure for all cases
+            if (deleteOnFailure) {
+                deleteBadFile(fileToCheck);
+            }
             return false;
         }
 
@@ -446,7 +481,19 @@ public class SecuredUpload {
         }
 
         if (isExecutable(fileToCheck)) {
-            deleteBadFile(fileToCheck);
+            if (deleteOnFailure) {
+                deleteBadFile(fileToCheck);
+            }
+            return false;
+        }
+
+        // An SVG file can carry scripts, so whatever the file type it is only accepted when it passes the SVG checks.
+        // Otherwise isValidTextFile, which only checks the characters used, would accept it as a text file.
+        if (isSvgFile(fileToCheck) && !isValidSvgFile(fileToCheck)) {
+            Debug.logError("File : " + fileToCheck + ", is not a safe SVG file", MODULE);
+            if (deleteOnFailure) {
+                deleteBadFile(fileToCheck);
+            }
             return false;
         }
 
@@ -520,7 +567,9 @@ public class SecuredUpload {
             }
             break;
         }
-        deleteBadFile(fileToCheck);
+        if (deleteOnFailure) {
+            deleteBadFile(fileToCheck);
+        }
         return false;
     }
 
@@ -917,6 +966,16 @@ public class SecuredUpload {
     }
 
     /**
+     * @param fileName
+     * @return true if the file has an SVG extension or SVG content, whether or not it is a valid SVG file
+     * @throws IOException
+     */
+    private static boolean isSvgFile(String fileName) throws IOException {
+        return "svg".equalsIgnoreCase(FilenameUtils.getExtension(fileName))
+                || "image/svg+xml".equals(getMimeTypeFromFileName(fileName));
+    }
+
+    /**
      * Is it an SVG file?
      * @param fileName
      * @return true if it's a valid SVG file
@@ -1060,6 +1119,10 @@ public class SecuredUpload {
         if (!content.contains("</svg>")) {
             try (CSVParser parser = cvsFormat.parse(in)) {
                 parser.getRecords();
+            } catch (IOException | UncheckedIOException e) {
+                // commons-csv reports a malformed file, such as an unterminated quote, with an UncheckedIOException
+                Debug.logError("The file " + fileName + " is not a valid CSV file: " + e.getMessage(), MODULE);
+                return false;
             }
         } else {
             Debug.logInfo("The file " + fileName + " is not a valid CSV file. For security reason it's not accepted as a such file", MODULE);
@@ -1228,9 +1291,11 @@ public class SecuredUpload {
         String mimeType = getMimeTypeFromFileName(fileName);
         if ("audio/basic".equals(mimeType)
                 || "audio/wav".equals(mimeType)
+                || "audio/vnd.wave".equals(mimeType)
                 || "audio/x-ms-wax".equals(mimeType)
                 || "audio/mpeg".equals(mimeType)
                 || "audio/mp4".equals(mimeType)
+                || "audio/x-aac".equals(mimeType)
                 || "audio/ogg".equals(mimeType)
                 || "audio/vorbis".equals(mimeType)
                 || "audio/x-ogg".equals(mimeType)
@@ -1251,12 +1316,15 @@ public class SecuredUpload {
     private static boolean isValidVideoFile(String fileName) throws IOException {
         String mimeType = getMimeTypeFromFileName(fileName);
         if ("video/avi".equals(mimeType)
+                || "video/x-msvideo".equals(mimeType)
                 || "video/mpeg".equals(mimeType)
                 || "video/mp4".equals(mimeType)
                 || "video/quicktime".equals(mimeType)
                 || "video/3gpp".equals(mimeType)
                 || "video/x-ms-asf".equals(mimeType)
                 || "video/x-flv".equals(mimeType)
+                || "video/x-matroska".equals(mimeType)
+                || "video/webm".equals(mimeType)
                 || "video/x-ms-wvx".equals(mimeType)
                 || "video/x-ms-wm".equals(mimeType)
                 || "video/x-ms-wmv".equals(mimeType)
@@ -1482,9 +1550,11 @@ public class SecuredUpload {
      * Rejected attributes:
      * <ul>
      *   <li>{@code on*} event-handler attributes (e.g. {@code onclick}, {@code onload})</li>
-     *   <li>{@code href}, {@code xlink:href}, {@code src}, {@code action} pointing to a
+     *   <li>{@code href} (whatever its namespace prefix), {@code src}, {@code action} pointing to a
      *       {@code javascript:}, {@code data:}, or {@code vbscript:} URI scheme</li>
      * </ul>
+     * The attribute is matched on its local name, and the URI scheme is checked after removing
+     * the whitespace and control characters that browsers ignore in it.
      */
     private static boolean checkSvgNode(Node node) {
         if (node.getNodeType() == Node.ELEMENT_NODE) {
@@ -1497,9 +1567,10 @@ public class SecuredUpload {
             if (attrs != null) {
                 for (int i = 0; i < attrs.getLength(); i++) {
                     Attr attr = (Attr) attrs.item(i);
-                    String attrName = attr.getName().toLowerCase(Locale.ROOT);
+                    String attrName = (attr.getLocalName() != null ? attr.getLocalName() : attr.getName())
+                            .toLowerCase(Locale.ROOT);
                     String attrValue = attr.getValue() == null ? ""
-                            : attr.getValue().trim().toLowerCase(Locale.ROOT);
+                            : attr.getValue().replaceAll("[\\x00-\\x20]", "").toLowerCase(Locale.ROOT);
                     // Block on* event-handler attributes
                     if (attrName.startsWith("on")) {
                         Debug.logInfo("SVG rejected: event-handler attribute ["
@@ -1507,8 +1578,7 @@ public class SecuredUpload {
                         return false;
                     }
                     // Block unsafe URI schemes in link/source attributes
-                    if (attrName.equals("href") || attrName.equals("xlink:href")
-                            || attrName.equals("src") || attrName.equals("action")) {
+                    if (attrName.equals("href") || attrName.equals("src") || attrName.equals("action")) {
                         if (attrValue.startsWith("javascript:")
                                 || attrValue.startsWith("data:")
                                 || attrValue.startsWith("vbscript:")) {

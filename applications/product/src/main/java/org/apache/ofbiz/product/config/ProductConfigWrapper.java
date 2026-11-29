@@ -501,7 +501,7 @@ public class ProductConfigWrapper implements Serializable {
     }
 
     public class ConfigItem implements java.io.Serializable {
-        private transient GenericValue configItem = null;
+        private GenericValue configItem = null;
         private GenericValue configItemAssoc = null;
         private transient ProductConfigItemContentWrapper content = null;
         private List<ConfigOption> options = null;
@@ -518,7 +518,7 @@ public class ProductConfigWrapper implements Serializable {
             configItemAssoc = GenericValue.create(ci.configItemAssoc);
             options = new LinkedList<>();
             for (ConfigOption co: ci.options) {
-                options.add(new ConfigOption(co));
+                options.add(new ConfigOption(co, this));
             }
             first = ci.first;
             content = ci.content; // FIXME: this should be cloned
@@ -623,7 +623,7 @@ public class ProductConfigWrapper implements Serializable {
                 question = configItemAssoc.getString("description");
             } else {
                 if (content != null) {
-                    question = content.get("DESCRIPTION", "html").toString();
+                    question = Objects.toString(content.get("DESCRIPTION", "html"), "");
                 } else {
                     question = (configItem.getString("description") != null ? configItem.getString("description") : "");
                 }
@@ -641,7 +641,7 @@ public class ProductConfigWrapper implements Serializable {
                 description = configItemAssoc.getString("longDescription");
             } else {
                 if (content != null) {
-                    description = content.get("LONG_DESCRIPTION", "html").toString();
+                    description = Objects.toString(content.get("LONG_DESCRIPTION", "html"), "");
                 } else {
                     description = (configItem.getString("longDescription") != null ? configItem.getString("longDescription") : "");
                 }
@@ -815,13 +815,17 @@ public class ProductConfigWrapper implements Serializable {
         }
 
         public ConfigOption(ConfigOption co) {
+            this(co, co.parentConfigItem);
+        }
+
+        private ConfigOption(ConfigOption co, ConfigItem parentConfigItem) {
             configOption = GenericValue.create(co.configOption);
             componentList = new LinkedList<>();
             for (GenericValue component: co.componentList) {
                 componentList.add(GenericValue.create(component));
             }
-            parentConfigItem = co.parentConfigItem;
-            componentOptions = co.componentOptions;
+            this.parentConfigItem = parentConfigItem;
+            componentOptions = co.componentOptions == null ? null : new HashMap<>(co.componentOptions);
             optionListPrice = co.optionListPrice;
             optionPrice = co.optionPrice;
             available = co.available;
@@ -844,7 +848,7 @@ public class ProductConfigWrapper implements Serializable {
                 String variantProductId = componentOptions.get(oneComponent.getString("productId"));
 
                 if (UtilValidate.isNotEmpty(variantProductId)) {
-                    oneComponentProduct = EntityQuery.use(delegator).from("Product").where("productId", variantProductId).queryOne();
+                    oneComponentProduct = EntityQuery.use(pcw.getDelegator()).from("Product").where("productId", variantProductId).queryOne();
                 }
 
                 // Get the component's price
@@ -852,9 +856,8 @@ public class ProductConfigWrapper implements Serializable {
                         pcw.webSiteId, "currencyUomId", pcw.currencyUomId, "productPricePurposeId", "COMPONENT_PRICE", "autoUserLogin",
                         pcw.autoUserLogin, "productStoreId", productStoreId);
                 Map<String, Object> priceMap = pcw.getDispatcher().runSync("calculateProductPrice", fieldMap);
-                Map<String, Object> purchasePriceResultMap = dispatcher.runSync("calculateProductPrice", fieldMap);
-                if (ServiceUtil.isError(purchasePriceResultMap)) {
-                    String errorMessage = ServiceUtil.getErrorMessage(purchasePriceResultMap);
+                if (ServiceUtil.isError(priceMap)) {
+                    String errorMessage = ServiceUtil.getErrorMessage(priceMap);
                     throw new GeneralException(errorMessage);
                 }
                 BigDecimal componentListPrice = (BigDecimal) priceMap.get("listPrice");
@@ -876,7 +879,7 @@ public class ProductConfigWrapper implements Serializable {
                     }
                 } else {
                     fieldMap.put("productPricePurposeId", "PURCHASE");
-                    purchasePriceResultMap = pcw.getDispatcher().runSync("calculateProductPrice", fieldMap);
+                    Map<String, Object> purchasePriceResultMap = pcw.getDispatcher().runSync("calculateProductPrice", fieldMap);
                     if (ServiceUtil.isError(purchasePriceResultMap)) {
                         String errorMessage = ServiceUtil.getErrorMessage(purchasePriceResultMap);
                         throw new GeneralException(errorMessage);

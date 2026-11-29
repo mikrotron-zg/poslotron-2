@@ -71,7 +71,7 @@ under the License.
         <attribute name="noteId" type="String" mode="OUT"/>
     </service>
 
-    <service name="updateNote" default-entity-name="NoteData" engine="entity-auto" invoke="update">
+    <service name="updateNote" default-entity-name="NoteData" engine="entity-auto" invoke="update" auth="true">
         <description>Update a note record</description>
         <auto-attributes include="pk" mode="IN" optional="false"/>
         <auto-attributes include="nonpk" mode="IN" optional="true"/>
@@ -683,7 +683,8 @@ under the License.
         <override name="portalPageName" mode="IN"/>
         <override name="portalPageId" mode="OUT"/>
     </service>
-    <service name="updatePortalPage" default-entity-name="PortalPage" engine="entity-auto" invoke="update" auth="true">
+    <service name="updatePortalPage" default-entity-name="PortalPage" engine="groovy" auth="true"
+        location="component://common/src/main/groovy/org/apache/ofbiz/common/PortalPageServices.groovy" invoke="updatePortalPage">
         <description>Update a Portal Page</description>
         <auto-attributes include="pk" mode="IN"/>
         <auto-attributes include="nonpk" mode="IN" optional="true"/>
