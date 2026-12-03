@@ -1058,30 +1058,33 @@ public class ShoppingCartEvents {
         HttpSession session = request.getSession();
         ShoppingCart cart = getCartObject(request);
 
-        // if we just logged in set the UL
-        if (cart.getUserLogin() == null) {
-            GenericValue userLogin = (GenericValue) session.getAttribute("userLogin");
-            if (userLogin != null) {
-                try {
-                    cart.setUserLogin(userLogin, dispatcher);
-                } catch (CartItemModifyException e) {
-                    Debug.logWarning(e, MODULE);
-                }
-            }
-        }
-
-        // same for autoUserLogin
-        if (cart.getAutoUserLogin() == null) {
-            GenericValue autoUserLogin = (GenericValue) session.getAttribute("autoUserLogin");
-            if (autoUserLogin != null) {
-                if (cart.getUserLogin() == null) {
+        // if we just logged in set the UL and the autoUserLogin; synchronized because parallel
+        // requests on the same session (e.g. page + assets after a login) run this event concurrently
+        synchronized (cart) {
+            if (cart.getUserLogin() == null) {
+                GenericValue userLogin = (GenericValue) session.getAttribute("userLogin");
+                if (userLogin != null) {
                     try {
-                        cart.setAutoUserLogin(autoUserLogin, dispatcher);
+                        cart.setUserLogin(userLogin, dispatcher);
                     } catch (CartItemModifyException e) {
                         Debug.logWarning(e, MODULE);
                     }
-                } else {
-                    cart.setAutoUserLogin(autoUserLogin);
+                }
+            }
+
+            // same for autoUserLogin
+            if (cart.getAutoUserLogin() == null) {
+                GenericValue autoUserLogin = (GenericValue) session.getAttribute("autoUserLogin");
+                if (autoUserLogin != null) {
+                    if (cart.getUserLogin() == null) {
+                        try {
+                            cart.setAutoUserLogin(autoUserLogin, dispatcher);
+                        } catch (CartItemModifyException e) {
+                            Debug.logWarning(e, MODULE);
+                        }
+                    } else {
+                        cart.setAutoUserLogin(autoUserLogin);
+                    }
                 }
             }
         }
