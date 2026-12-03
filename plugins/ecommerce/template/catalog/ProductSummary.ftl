@@ -135,7 +135,7 @@ ${variantInfoJavaScript!}
         </#if>
 
         <#-- current base price with its valid-from date -->
-        <#if basePrice??>
+        <#if basePrice?? && !product.salesDiscontinuationDate??>
           <p class="text-muted">
             ${uiLabelMap.EcommercePrice} ${basePrice.fromDate?date?string("dd.MM.yyyy.")}
             <@ofbizCurrency amount=basePriceAmount isoCode=basePrice.currencyUomId />
