@@ -41,18 +41,18 @@ public final class ScriptLinkHelper {
     private static final String MODULE = ScriptLinkHelper.class.getName();
     public static final String FTL_WRITER = "WriterForFTL";
     public static final String SCRIPT_LINKS_FOR_BODY_END = "ScriptLinksForBodyEnd";
-    private static int maxScriptCacheSizePerUserSession = 15;
-    private static int estimatedConcurrentUserSessions = 250;
+    private static final int MAX_SCRIPT_CACHE_SIZE_PER_USER_SESSION = 100;
+    private static final int ESTIMATED_CONCURRENT_USER_SESSIONS = 1000;
     /**
      * Store inline script extracted from freemarker template for a user session.
-     * Number of inline scripts for a user session will be constraint by {@link ScriptLinkHelper#maxScriptCacheSizePerUserSession}
+     * Number of inline scripts for a user session will be constraint by {@link ScriptLinkHelper#MAX_SCRIPT_CACHE_SIZE_PER_USER_SESSION}
      * {@link ScriptLinkHelper#cleanupScriptCache(HttpSession)} will be called to remove entry when session ends.
      */
     private static LinkedHashMap<String, Map<String, String>> scriptCache =
-            new LinkedHashMap<String, Map<String, String>>() {
+            new LinkedHashMap<String, Map<String, String>>(256, 0.75f, true) {
                 private static final long serialVersionUID = 1L;
                 protected boolean removeEldestEntry(Map.Entry<String, Map<String, String>> eldest) {
-                    return size() > estimatedConcurrentUserSessions;
+                    return size() > ESTIMATED_CONCURRENT_USER_SESSIONS;
                 }
             };
 
@@ -90,7 +90,7 @@ public final class ScriptLinkHelper {
      * @param fileContent
      * @return key used to store the script
      */
-    private static String putScriptInCache(Map<String, Object> context, String fileName, String fileContent) {
+    private static synchronized String putScriptInCache(Map<String, Object> context, String fileName, String fileContent) {
         HttpSession session = (HttpSession) context.get("session");
         String sessionId = session.getId();
         Map<String, String> scriptMap = UtilGenerics.cast(scriptCache.get(sessionId));
@@ -99,7 +99,7 @@ public final class ScriptLinkHelper {
             scriptMap = new LinkedHashMap<String, String>() {
                 private static final long serialVersionUID = 1L;
                 protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
-                    return size() > maxScriptCacheSizePerUserSession;
+                    return size() > MAX_SCRIPT_CACHE_SIZE_PER_USER_SESSION;
                 }
             };
             scriptCache.put(sessionId, scriptMap);
@@ -123,19 +123,24 @@ public final class ScriptLinkHelper {
      * @param fileName
      * @return script to be sent back to browser
      */
-    public static String getScriptFromCache(HttpSession session, final String fileName) {
-        Map<String, String> scriptMap = UtilGenerics.cast(scriptCache.get(session.getId()));
-        if (scriptMap != null && scriptMap.containsKey(fileName)) {
-            return scriptMap.remove(fileName);
+    public static synchronized String getScriptFromCache(HttpSession session, final String fileName) {
+        String sessionId = session.getId();
+        Map<String, String> scriptMap = scriptCache.get(sessionId);
+        if (scriptMap == null) {
+            return "";
         }
-        return "";
+        String script = scriptMap.remove(fileName);
+        if (scriptMap.isEmpty()) {
+            scriptCache.remove(sessionId);
+        }
+        return script != null ? script : "";
     }
 
     /**
      * cleanup the script cache when user session is invalidated.
      * @param session
      */
-    public static void cleanupScriptCache(HttpSession session) {
+    public static synchronized void cleanupScriptCache(HttpSession session) {
         scriptCache.remove(session.getId());
     }
 
