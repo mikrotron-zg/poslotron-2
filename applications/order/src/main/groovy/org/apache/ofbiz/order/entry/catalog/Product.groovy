@@ -95,10 +95,14 @@ if (productId) {
             if (productStoreId) {
                 storeCatalogCategoryIds = [] as Set
                 CatalogWorker.getStoreCatalogs(delegator, productStoreId)?.each { storeCatalog ->
-                    topCategoryId = CatalogWorker.getCatalogTopCategoryId(delegator, storeCatalog.prodCatalogId)
-                    if (topCategoryId) {
-                        storeCatalogCategoryIds << topCategoryId
-                        CategoryWorker.getRelatedCategoriesRet(delegator, 'topLevelList', topCategoryId, true, false, true).each {
+                    // all categories attached to the catalog, not just its browse root: the webshop
+                    // can display products through other attachments as well (e.g. the promotions
+                    // category shown on the home page), so those count as reachable too
+                    attachedCategoryIds = from('ProdCatalogCategory').where('prodCatalogId', storeCatalog.prodCatalogId)
+                            .cache(true).filterByDate().queryList()*.productCategoryId as Set
+                    attachedCategoryIds.each { attachedCategoryId ->
+                        storeCatalogCategoryIds << attachedCategoryId
+                        CategoryWorker.getRelatedCategoriesRet(delegator, 'topLevelList', attachedCategoryId, true, false, true).each {
                             storeCatalogCategoryIds << it.productCategoryId
                         }
                     }
