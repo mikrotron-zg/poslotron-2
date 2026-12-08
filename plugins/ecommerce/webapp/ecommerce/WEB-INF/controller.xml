@@ -133,6 +133,7 @@ under the License.
     <request-map uri="policies"><security https="false" auth="false"/><response name="success" type="view" value="policies"/></request-map>
     <request-map uri="aboutus"><security https="false" auth="false"/><response name="success" type="view" value="aboutus"/></request-map>
     <request-map uri="faq"><security https="false" auth="false"/><response name="success" type="view" value="faq"/></request-map>
+    <request-map uri="guarantee"><security https="false" auth="false"/><response name="success" type="view" value="guarantee"/></request-map>
 
     <request-map uri="CookiePolicy">
         <security https="false" auth="false"/>
@@ -1898,6 +1899,7 @@ under the License.
     <view-map name="aboutus" type="screen" page="component://ecommerce/widget/CommonScreens.xml#aboutus" auth="false"/>
     <view-map name="faq" type="screen" page="component://ecommerce/widget/CommonScreens.xml#faq" auth="false"/>
     <view-map name="CookiePolicy" type="screen" page="component://ecommerce/widget/CommonScreens.xml#CookiePolicy" auth="false"/>
+    <view-map name="guarantee" type="screen" page="component://ecommerce/widget/CommonScreens.xml#guarantee" auth="false"/>
     <view-map name="login" type="screen" page="component://ecommerce/widget/CommonScreens.xml#login" auth="false"/>
     <view-map name="requirePasswordChange" type="screen" page="component://ecommerce/widget/CommonScreens.xml#requirePasswordChange"/>
 

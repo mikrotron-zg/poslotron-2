@@ -135,17 +135,17 @@ under the License.
             </a>-->
         <#if (shoppingCartSize > 0)>
           <li class="list-inline-item">
-          <a href="javascript:document.cartform.submit();">
+          <a href="javascript:document.cartform.submit();" class="btn btn-secondary btn-sm mb-2">
             ${uiLabelMap.EcommerceRecalculateCart}
           </a>
           </li>
           <li class="list-inline-item">
-          <a href="<@ofbizUrl>emptycart</@ofbizUrl>">
+          <a href="<@ofbizUrl>emptycart</@ofbizUrl>" class="btn btn-secondary btn-sm mb-2">
             ${uiLabelMap.EcommerceEmptyCart}
           </a>
           </li>
           <li class="list-inline-item">
-          <a href="javascript:removeSelected();">
+          <a href="javascript:removeSelected();" class="btn btn-secondary btn-sm mb-2">
             ${uiLabelMap.EcommerceRemoveSelected}
           </a>
           </li>
@@ -540,7 +540,12 @@ under the License.
               </td>
             </tr>-->
             <tr>
-              <td colspan="6" class="text-left text-sm-right">
+              <td colspan="2" class="text-left text-sm-left">
+                <a href="<@ofbizUrl>guarantee</@ofbizUrl>">
+                  ${uiLabelMap.EcommerceGuarantee}
+                </a>
+              </td>
+              <td colspan="4" class="text-left text-sm-right">
                 <#if sessionAttributes.userLogin?has_content && sessionAttributes.userLogin.userLoginId != "anonymous">
                   <a href="<@ofbizUrl>createCustRequestFromCart</@ofbizUrl>" class="btn btn-secondary btn-sm">
                     ${uiLabelMap.OrderCreateCustRequestFromCart}

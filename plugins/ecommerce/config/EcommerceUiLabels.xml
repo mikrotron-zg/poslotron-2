@@ -5710,4 +5710,12 @@
         <value xml:lang="en">(VAT included)</value>
         <value xml:lang="hr">(cijena s uračunatim PDV-om)</value>
     </property>
+    <property key="EcommerceGuarantee">
+        <value xml:lang="en">EU Legal Guarantee</value>
+        <value xml:lang="hr">EU zakonsko jamstvo</value>
+    </property>
+    <property key="EcommerceGuaranteeLink">
+        <value xml:lang="en">https://europa.eu/youreurope/guarantees</value>
+        <value xml:lang="hr">https://europa.eu/youreurope/jamstva_hr</value>
+    </property>
 </resource>

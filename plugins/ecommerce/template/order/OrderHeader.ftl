@@ -61,6 +61,9 @@ under the License.
               ${localOrderReadHelper.getStatusString(locale)}
             <#else>
               ${uiLabelMap.OrderNotYetOrdered}
+              <div id="long-description" class="mt-3">
+                <a target="_blank" href="<@ofbizUrl>guarantee</@ofbizUrl>">${uiLabelMap.EcommerceGuarantee}</a>
+              </div>
             </#if>
           </li>
           <#-- ordered date -->
